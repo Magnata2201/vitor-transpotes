@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logística - Romaneio de Carga</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/x-icon" href="icon.ico">
+
+    <style>
+        /* Regras de impressão e estilo */
+        @media print {
+            button, a[href="index.html"] {
+                display: none !important;
+            }
+            .container > div:last-child {
+                display: none !important;
+            }
+        }
+        
+        .cliente-romaneio table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+        .cliente-romaneio th, .cliente-romaneio td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        .cliente-romaneio thead th {
+            background-color: #f2f2f2;
+            color: #333;
+            font-weight: bold;
+        }
+        .cliente-romaneio tfoot td {
+            font-weight: bold;
+            text-align: right;
+        }
+
+        .tabela-resumo {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        .tabela-resumo th, .tabela-resumo td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        .tabela-resumo thead th {
+            background-color: #e9ecef;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    
+    <div class="container">
+        <a href="index.html" style="display: inline-block; background-color: #6c757d; color: white; padding: 8px 15px; border-radius: 5px; text-decoration: none; margin-bottom: 20px;">
+            ← Voltar para Início
+        </a>
+
+        <div class="romaneio-container" id="romaneio">
+            <div id="romaneioHeader">
+                <h1>ROMANEIO DE CARGA</h1>
+                <div id="infoValorTotal" style="margin: 10px 0;"></div> 
+                <p id="infoData"></p>
+                <p id="infoMotorista"></p>
+                <p id="infoRota"></p>
+            </div>
+
+            <div id="romaneioBody"></div>
+
+            <div id="romaneioFooter">
+                <h3>Resumo Total de Carga (para Conferência)</h3>
+                <div id="resumoTotal"></div>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button id="btnImprimir" style="padding: 10px 20px; cursor: pointer;">Imprimir Romaneio</button>
+            <button id="btnSalvar" style="padding: 10px 20px; cursor: pointer; background-color: #28a745; color: white; border: none; border-radius: 4px;">Salvar e Concluir Viagem</button>
+            <button id="btnEditar" style="padding: 10px 20px; cursor: pointer; background-color: #ffc107; border: none; border-radius: 4px;">Editar Carga</button> 
+        </div>
+    </div>
+
+    <script>
+        let viagemAtual;
+        let historicoRomaneios;
+
+        function carregarRomaneio() {
+            const dadosSalvos = localStorage.getItem('viagemAtual');
+            if (!dadosSalvos) {
+                alert('Nenhuma viagem em andamento.');
+                window.location.href = 'index.html';
+                return;
+            }
+            viagemAtual = JSON.parse(dadosSalvos);
+            historicoRomaneios = JSON.parse(localStorage.getItem('historicoRomaneios')) || [];
+
+            document.getElementById('infoData').textContent = `Data: ${new Date().toLocaleDateString('pt-BR')}`;
+            document.getElementById('infoMotorista').textContent = `Motorista: ${viagemAtual.motorista} / Placa: ${viagemAtual.placa}`;
+            document.getElementById('infoRota').textContent = `Rota: ${viagemAtual.rota}`;
+            
+            const valorTotal = parseFloat(viagemAtual.valorTotal || 0).toFixed(2).replace('.', ',');
+            document.getElementById('infoValorTotal').innerHTML = `<strong>Valor Total da Carga: R$ ${valorTotal}</strong>`;
+
+            const romaneioBody = document.getElementById('romaneioBody');
+            romaneioBody.innerHTML = '';
+            let resumoItens = {}; 
+
+            viagemAtual.clientes.forEach(cliente => {
+                const clienteDiv = document.createElement('div');
+                clienteDiv.className = 'cliente-romaneio';
+                
+                // Cabeçalho da tabela atualizado com a coluna "Volumes" na posição correta
+                let produtosHtml = '<table><thead><tr><th>Qtd.</th><th>Produto</th><th>Fornecedor</th><th>Valor Unid.</th><th>Modo</th><th>Volumes</th><th>Total</th></tr></thead><tbody>';
+                let totalCliente = 0;
+
+                cliente.produtos.forEach(produto => {
+                    const vTotal = parseFloat(produto.totalCalculado);
+                    totalCliente += vTotal;
+
+                    // Resumo para conferência (Soma das quantidades)
+                    const nomeProduto = produto.nome;
+                    resumoItens[nomeProduto] = (resumoItens[nomeProduto] || 0) + parseInt(produto.qtd);
+
+                    produtosHtml += `
+                        <tr>
+                            <td>${produto.qtd}</td>
+                            <td>${produto.nome}</td>
+                            <td>${produto.fornecedor || 'N/A'}</td>
+                            <td>R$ ${parseFloat(produto.valor).toFixed(2).replace('.', ',')}</td>
+                            <td>${produto.modoPreco || '1X'}</td>
+                            <td>${produto.volumes || '0'}</td>
+                            <td>R$ ${vTotal.toFixed(2).replace('.', ',')}</td>
+                        </tr>
+                    `;
+                });
+
+                // Rodapé ajustado para a nova quantidade de colunas (colspan 6)
+                produtosHtml += `<tfoot><tr><td colspan="6" style="text-align: right;"><strong>Total Cliente:</strong></td><td><strong>R$ ${totalCliente.toFixed(2).replace('.', ',')}</strong></td></tr></tfoot></table>`;
+
+                clienteDiv.innerHTML = `<h2>Cliente: ${cliente.nome}</h2><p>Endereço: ${cliente.endereco}</p>${produtosHtml}`;
+                romaneioBody.appendChild(clienteDiv);
+            });
+
+            // Geração do Resumo Total
+            const resumoDiv = document.getElementById('resumoTotal');
+            let resumoTableHtml = '<table class="tabela-resumo"><thead><tr><th>Produto</th><th>Qtd. Total</th></tr></thead><tbody>';
+            for (const nome in resumoItens) {
+                resumoTableHtml += `<tr><td>${nome}</td><td>${resumoItens[nome]}</td></tr>`;
+            }
+            resumoTableHtml += '</tbody></table>';
+            resumoDiv.innerHTML = Object.keys(resumoItens).length > 0 ? resumoTableHtml : '<p>Nenhum produto.</p>';
+        }
+
+        document.addEventListener('DOMContentLoaded', carregarRomaneio);
+        document.getElementById('btnImprimir').addEventListener('click', () => window.print());
+        document.getElementById('btnEditar').addEventListener('click', () => window.location.href = 'carga.html');
+        document.getElementById('btnSalvar').addEventListener('click', function() {
+            if (confirm('Deseja salvar e concluir?')) {
+                viagemAtual.id = viagemAtual.id || new Date().getTime();
+                viagemAtual.dataSalva = new Date().toISOString();
+                historicoRomaneios.push(viagemAtual);
+                localStorage.setItem('historicoRomaneios', JSON.stringify(historicoRomaneios));
+                localStorage.removeItem('viagemAtual');
+                window.location.href = 'index.html';
+            }
+        });
+    </script>
+</body>
+</html>

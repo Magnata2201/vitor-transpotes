@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logística - Cadastro de Produtos</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/x-icon" href="icon.ico">
+    <style>
+        /* Tabela Compacta */
+        #tabelaProdutos {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background-color: white;
+            font-size: 13px; /* Fonte menor */
+        }
+        #tabelaProdutos th, #tabelaProdutos td {
+            border: 1px solid #ddd;
+            padding: 6px 10px; /* Padding reduzido */
+            text-align: left;
+        }
+        #tabelaProdutos th {
+            background-color: #f8f9fa;
+            color: #333;
+        }
+        
+        /* Container de botões lado a lado */
+        .acoes-flex {
+            display: flex;
+            gap: 5px;
+            justify-content: flex-start;
+        }
+
+        .btn-acao {
+            padding: 4px 8px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 11px;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="top-nav">
+        <ul>
+            <li><a href="index.html">🚀 Iniciar Viagem</a></li>
+            <li><a href="produtos.html" class="active">📦 Produtos</a></li>
+            <li><a href="clientes.html">👥 Clientes</a></li>
+            <li><a href="motoristas.html">🚚 Motoristas</a></li>
+            <li><a href="financeiro.html">💲 Financeiro</a></li>
+            <li><a href="etiquetas.html">🏷️ Etiquetas</a></li>
+            <li><a href="romaneios_salvos.html">📋 Romaneios Salvos</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1>📦 Cadastro de Produtos</h1>
+        <p id="formDescricao">Gerencie seus produtos. O campo peso é opcional.</p>
+
+        <form id="formCadastroProduto">
+            <input type="hidden" id="editIndex" value="-1">
+
+            <div style="display: flex; gap: 15px; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 2; min-width: 200px;">
+                    <label>Nome do Produto:</label>
+                    <input type="text" id="nome" placeholder="Ex: Cimento CP-II" required>
+                </div>
+                
+                <div class="form-group" style="flex: 1; min-width: 150px;">
+                    <label>Tipo (Unidade):</label>
+                    <select id="tipo" required style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;">
+                        <option value="" disabled selected>Selecione...</option>
+                        <option value="Saco">Saco</option>
+                        <option value="Unidade">Unidade</option>
+                        <option value="Kg">Kg</option>
+                        <option value="Litro">Litro</option>
+                        <option value="Caixa">Caixa</option>
+                        <option value="Fardo">Fardo</option>
+                    </select>
+                </div>
+
+                <div class="form-group" style="flex: 1; min-width: 120px;">
+                    <label>Peso Unitário (kg):</label>
+                    <input type="number" id="peso" step="0.01" placeholder="Opcional">
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                <button type="submit" id="btnSalvar">Salvar Produto</button>
+                <button type="button" id="btnCancelar" style="display: none; background-color: #6c757d;">Cancelar</button>
+            </div>
+        </form>
+
+        <hr>
+
+        <h2>📋 Lista de Produtos</h2>
+        <table id="tabelaProdutos">
+            <thead>
+                <tr>
+                    <th>Nome</th>
+                    <th>Unidade</th>
+                    <th>Peso (kg)</th>
+                    <th style="width: 120px;">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                </tbody>
+        </table>
+    </div>
+
+    <script>
+        const form = document.getElementById('formCadastroProduto');
+        const tbody = document.querySelector('#tabelaProdutos tbody');
+        const editIndexInput = document.getElementById('editIndex');
+        const btnCancelar = document.getElementById('btnCancelar');
+        const btnSalvar = document.getElementById('btnSalvar');
+        const formDescricao = document.getElementById('formDescricao');
+
+        let listaDeProdutos = JSON.parse(localStorage.getItem('listaDeProdutos')) || [];
+
+        function salvarProdutos() {
+            localStorage.setItem('listaDeProdutos', JSON.stringify(listaDeProdutos));
+        }
+
+        function renderizarTabela() {
+            tbody.innerHTML = ''; 
+
+            if (listaDeProdutos.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">Nenhum produto cadastrado.</td></tr>';
+                return;
+            }
+
+            listaDeProdutos.forEach((produto, index) => {
+                const tr = document.createElement('tr');
+                const pesoExibicao = produto.peso ? `${parseFloat(produto.peso).toFixed(2)} kg` : '---';
+                
+                tr.innerHTML = `
+                    <td>${produto.nome}</td>
+                    <td>${produto.tipo}</td>
+                    <td>${pesoExibicao}</td>
+                    <td>
+                        <div class="acoes-flex">
+                            <button class="btn-acao" onclick="editarProduto(${index})" style="background-color: #ffc107;">EDITAR</button>
+                            <button class="btn-acao" onclick="excluirProduto(${index})" style="background-color: #dc3545; color: white;">EXCLUIR</button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        window.editarProduto = (index) => {
+            const prod = listaDeProdutos[index];
+            document.getElementById('nome').value = prod.nome;
+            document.getElementById('tipo').value = prod.tipo;
+            document.getElementById('peso').value = prod.peso || '';
+            editIndexInput.value = index;
+
+            btnSalvar.textContent = "Atualizar";
+            btnCancelar.style.display = "inline-block";
+            formDescricao.textContent = "Editando: " + prod.nome;
+        };
+
+        window.excluirProduto = (index) => {
+            if (confirm(`Excluir o produto "${listaDeProdutos[index].nome}"?`)) {
+                listaDeProdutos.splice(index, 1);
+                salvarProdutos();
+                renderizarTabela();
+                resetarFormulario();
+            }
+        };
+
+        function resetarFormulario() {
+            form.reset();
+            editIndexInput.value = "-1";
+            btnSalvar.textContent = "Salvar Produto";
+            btnCancelar.style.display = "none";
+            formDescricao.textContent = "Gerencie seus produtos. O campo peso é opcional.";
+        }
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const nome = document.getElementById('nome').value;
+            const tipo = document.getElementById('tipo').value;
+            const peso = document.getElementById('peso').value;
+            const index = parseInt(editIndexInput.value);
+
+            const dadosProduto = { nome, tipo, peso };
+
+            if (index > -1) {
+                listaDeProdutos[index] = dadosProduto;
+            } else {
+                listaDeProdutos.push(dadosProduto);
+            }
+            
+            salvarProdutos();     
+            renderizarTabela(); 
+            resetarFormulario();
+        });
+
+        btnCancelar.onclick = resetarFormulario;
+
+        document.addEventListener('DOMContentLoaded', renderizarTabela);
+    </script>
+</body>
+</html>

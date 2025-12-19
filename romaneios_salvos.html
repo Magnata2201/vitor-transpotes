@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logística - Romaneios Salvos</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/x-icon" href="icon.ico">
+    <style>
+        /* CONFIGURAÇÃO DE IMPRESSÃO PROFISSIONAL */
+        @media print {
+            body * { visibility: hidden; }
+            #areaImpressaoGeral, #areaImpressaoGeral * { visibility: visible !important; }
+            #areaImpressaoGeral { 
+                display: block !important; 
+                position: absolute; 
+                left: 0; 
+                top: 0; 
+                width: 100%; 
+            }
+            .no-print { display: none !important; }
+            
+            .bloco-cliente-impressao { margin-bottom: 30px; page-break-inside: avoid; }
+            .titulo-cliente { 
+                background-color: #eee !important; 
+                padding: 10px; 
+                font-size: 16px; 
+                font-weight: bold; 
+                border: 1px solid #000;
+                text-transform: uppercase;
+                margin-bottom: 0;
+                -webkit-print-color-adjust: exact;
+            }
+            .tabela-resumo { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+            .tabela-resumo th, .tabela-resumo td { border: 1px solid #000; padding: 6px; text-align: left; font-size: 12px; }
+            .tabela-resumo th { background-color: #f2f2f2 !important; -webkit-print-color-adjust: exact; }
+            .assinaturas { margin-top: 50px; display: flex; justify-content: space-around; }
+        }
+
+        /* Estilo na tela */
+        #areaImpressaoGeral { display: none; }
+        
+        .btn-imprimir-geral {
+            background-color: #6f42c1; color: white; padding: 15px; border: none; border-radius: 8px;
+            font-size: 16px; font-weight: bold; cursor: pointer; width: 100%; margin-bottom: 20px;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            transition: 0.3s;
+        }
+        .btn-imprimir-geral:hover { background-color: #5a32a3; }
+
+        .romaneio-salvo-item {
+            display: flex; justify-content: space-between; align-items: center;
+            background: #fff; padding: 15px; border-radius: 8px; border: 1px solid #eee; margin-bottom: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        /* Cores dos botões de ação */
+        .acoes-container { display: flex; gap: 8px; }
+        .btn-acao { border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px; }
+        
+        .btn-ver { background-color: #17a2b8; color: white; }
+        .btn-editar { background-color: #ffc107; color: black; }
+        .btn-excluir { background-color: #dc3545; color: white; }
+        
+        .btn-acao:hover { opacity: 0.8; }
+
+        /* Estilo para os nomes dos clientes na lista */
+        .clientes-lista-texto {
+            margin-top: 5px;
+            font-size: 0.85em;
+            color: #555;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="top-nav">
+        <ul>
+            <li><a href="index.html">🚀 Iniciar Viagem</a></li>
+            <li><a href="produtos.html">📦 Produtos</a></li>
+            <li><a href="clientes.html">👥 Clientes</a></li>
+            <li><a href="motoristas.html">🚚 Motoristas</a></li>
+            <li><a href="financeiro.html">💲 Financeiro</a></li>
+            <li><a href="etiquetas.html">🏷️ Etiquetas</a></li>
+            <li><a href="romaneios_salvos.html" class="active">📋 Romaneios Salvos</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1>📋 Romaneios Salvos</h1>
+        
+        <div class="filtro-container">
+            <div class="form-group" style="flex: 2;">
+                <label>Pesquisar por Cliente:</label>
+                <input type="text" id="filtroCliente" placeholder="Digite o nome do cliente...">
+            </div>
+            <div class="form-group" style="flex: 1;">
+                <label>Data:</label>
+                <input type="date" id="filtroData">
+            </div>
+        </div>
+
+        <button class="btn-imprimir-geral" onclick="imprimirResumoMotorista()">
+            🖨️ IMPRIMIR RESUMO GERAL (VIA MOTORISTA)
+        </button>
+
+        <hr>
+        <div id="listaRomaneiosContainer"></div>
+    </div>
+
+    <div id="areaImpressaoGeral"></div>
+
+    <script>
+        let historicoRomaneios = JSON.parse(localStorage.getItem('historicoRomaneios')) || [];
+        const container = document.getElementById('listaRomaneiosContainer');
+        const filtroClienteInput = document.getElementById('filtroCliente');
+        const filtroDataInput = document.getElementById('filtroData');
+        let listaFiltradaGlobal = [];
+
+        function filtrar() {
+            const busca = filtroClienteInput.value.toLowerCase();
+            const data = filtroDataInput.value;
+
+            listaFiltradaGlobal = historicoRomaneios.filter(r => {
+                const dataMatch = data ? r.dataSalva.includes(data) : true;
+                const clienteMatch = busca ? r.clientes.some(c => c.nome.toLowerCase().includes(busca)) : true;
+                return dataMatch && clienteMatch;
+            });
+
+            listaFiltradaGlobal.sort((a, b) => new Date(b.dataSalva) - new Date(a.dataSalva));
+            renderizar();
+        }
+
+        function renderizar() {
+            container.innerHTML = '';
+            if (listaFiltradaGlobal.length === 0) {
+                container.innerHTML = '<p style="text-align:center; color: #666;">Nenhum romaneio encontrado.</p>';
+                return;
+            }
+
+            listaFiltradaGlobal.forEach(romaneio => {
+                // Mapeia os nomes dos clientes para exibir na lista
+                const nomesClientes = romaneio.clientes.map(c => c.nome).join(', ');
+
+                const div = document.createElement('div');
+                div.className = 'romaneio-salvo-item';
+                div.innerHTML = `
+                    <div class="info-principal">
+                        <strong>Motorista:</strong> ${romaneio.motorista.toUpperCase()}<br>
+                        <strong>Rota:</strong> ${romaneio.rota} | <strong>Data:</strong> ${new Date(romaneio.dataSalva).toLocaleDateString()}
+                        <div class="clientes-lista-texto">
+                            <strong>Clientes:</strong> ${nomesClientes}
+                        </div>
+                    </div>
+                    <div class="acoes-container">
+                        <button class="btn-acao btn-ver" onclick="verRomaneio('${romaneio.id}')">VER</button>
+                        <button class="btn-acao btn-editar" onclick="editarRomaneio('${romaneio.id}')">EDITAR</button>
+                        <button class="btn-acao btn-excluir" onclick="excluirRomaneio('${romaneio.id}')">EXCLUIR</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function verRomaneio(id) {
+            const r = historicoRomaneios.find(item => item.id == id);
+            localStorage.setItem('viagemAtual', JSON.stringify(r));
+            window.location.href = 'romaneio.html';
+        }
+
+        function editarRomaneio(id) {
+            const r = historicoRomaneios.find(item => item.id == id);
+            localStorage.setItem('viagemAtual', JSON.stringify(r));
+            window.location.href = 'carga.html';
+        }
+
+        function excluirRomaneio(id) {
+            if (confirm("Tem certeza que deseja excluir este romaneio permanentemente?")) {
+                historicoRomaneios = historicoRomaneios.filter(item => item.id != id);
+                localStorage.setItem('historicoRomaneios', JSON.stringify(historicoRomaneios));
+                filtrar();
+            }
+        }
+
+        function imprimirResumoMotorista() {
+            if (listaFiltradaGlobal.length === 0) return alert("Não há dados filtrados para imprimir.");
+            
+            const area = document.getElementById('areaImpressaoGeral');
+            let html = `
+                <div style="text-align: center; font-family: sans-serif;">
+                    <h1 style="margin-bottom: 5px;">RELATÓRIO DE CARGA - MOTORISTA</h1>
+                    <p>Documento Consolidado - Gerado em: ${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString()}</p>
+                    <hr style="border: 1px solid #000;">
+                </div>`;
+
+            listaFiltradaGlobal.forEach(romaneio => {
+                romaneio.clientes.forEach(cliente => {
+                    html += `
+                    <div class="bloco-cliente-impressao">
+                        <div class="titulo-cliente">CLIENTE: ${cliente.nome}</div>
+                        <table class="tabela-resumo">
+                            <thead>
+                                <tr>
+                                    <th style="width: 45%;">PRODUTO</th>
+                                    <th style="width: 40%;">FORNECEDOR</th>
+                                    <th style="width: 15%;">QUANTIDADE</th>
+                                </tr>
+                            </thead>
+                            <tbody>`;
+                    
+                    cliente.produtos.forEach(prod => {
+                        html += `
+                            <tr>
+                                <td>${prod.nome}</td>
+                                <td>${prod.fornecedor || '---'}</td>
+                                <td><strong>${prod.qtd}</strong></td>
+                            </tr>`;
+                    });
+
+                    html += `</tbody></table></div>`;
+                });
+            });
+
+            html += `
+                <div class="assinaturas">
+                    <div style="text-align:center"><p>_________________________</p><p>Assinatura Motorista</p></div>
+                    <div style="text-align:center"><p>_________________________</p><p>Conferência Saída</p></div>
+                </div>`;
+
+            area.innerHTML = html;
+            setTimeout(() => { window.print(); }, 500);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            filtroDataInput.value = new Date().toISOString().split('T')[0];
+            filtrar();
+        });
+        filtroClienteInput.oninput = filtrar;
+        filtroDataInput.onchange = filtrar;
+    </script>
+</body>
+</html>

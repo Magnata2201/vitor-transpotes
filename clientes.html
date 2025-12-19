@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logística - Cadastro de Clientes</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/x-icon" href="icon.ico">
+    <style>
+        /* Estilos para os botões na tabela */
+        .acoes-flex {
+            display: flex;
+            gap: 5px;
+        }
+        .btn-edit {
+            background-color: #ffc107;
+            color: #000;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 11px;
+        }
+        .btn-pequeno {
+            padding: 5px 10px;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="top-nav">
+        <ul>
+            <li><a href="index.html">🚀 Iniciar Viagem</a></li>
+            <li><a href="produtos.html">📦 Produtos</a></li>
+            <li><a href="clientes.html" class="active">👥 Clientes</a></li>
+            <li><a href="motoristas.html">🚚 Motoristas</a></li>
+            <li><a href="financeiro.html">💲 Financeiro</a></li>
+            <li><a href="etiquetas.html">🏷️ Etiquetas</a></li>
+            <li><a href="romaneios_salvos.html">📋 Romaneios Salvos</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1>👥 Cadastro de Clientes</h1>
+        <p id="formDescricao">Adicione ou edite os clientes da sua base e defina o valor fixo por caixa.</p>
+
+        <form id="formCadastroCliente">
+            <input type="hidden" id="editIndex" value="-1">
+
+            <div class="form-group">
+                <label for="nomeCliente">Nome do Cliente (Estabelecimento):</label>
+                <input type="text" id="nomeCliente" required>
+            </div>
+
+            <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 2; min-width: 150px;">
+                    <label for="cnpjCpf">CNPJ ou CPF:</label>
+                    <input type="text" id="cnpjCpf">
+                </div>
+                <div class="form-group" style="flex: 2; min-width: 150px;">
+                    <label for="telefone">Telefone:</label>
+                    <input type="text" id="telefone">
+                </div>
+                <div class="form-group" style="flex: 1; min-width: 100px;">
+                    <label for="valorCaixa">Valor da Caixa (R$):</label>
+                    <input type="number" id="valorCaixa" step="0.01" min="0" placeholder="0,00" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="endereco">Endereço Completo:</label>
+                <input type="text" id="endereco" placeholder="Ex: Rua, Número, Bairro, Cidade - Estado" required>
+            </div>
+            
+            <div style="display: flex; gap: 10px;">
+                <button type="submit" id="btnSubmit">Adicionar Cliente</button>
+                <button type="button" id="btnCancelar" style="display: none; background-color: #6c757d; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer;">Cancelar Edição</button>
+            </div>
+        </form>
+
+        <hr style="margin-top: 30px;">
+
+        <h2>Clientes Cadastrados</h2>
+        <table class="tabela-produtos"> 
+            <thead>
+                <tr>
+                    <th>Nome</th>
+                    <th>Endereço</th>
+                    <th>CNPJ/CPF</th>
+                    <th>Valor Caixa</th>
+                    <th>Telefone</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody id="listaClientesBody"></tbody>
+        </table>
+    </div>
+
+    <script>
+        const form = document.getElementById('formCadastroCliente');
+        const tbody = document.getElementById('listaClientesBody');
+        const btnSubmit = document.getElementById('btnSubmit');
+        const btnCancelar = document.getElementById('btnCancelar');
+        const inputEditIndex = document.getElementById('editIndex');
+        const formDescricao = document.getElementById('formDescricao');
+        
+        let listaDeClientes = JSON.parse(localStorage.getItem('listaDeClientes')) || [];
+
+        function salvarClientes() {
+            localStorage.setItem('listaDeClientes', JSON.stringify(listaDeClientes));
+        }
+
+        function renderizarTabela() {
+            tbody.innerHTML = ''; 
+
+            listaDeClientes.forEach((cliente, index) => {
+                const tr = document.createElement('tr');
+                const valorFormatado = cliente.valorCaixa 
+                    ? parseFloat(cliente.valorCaixa).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) 
+                    : 'R$ 0,00';
+
+                tr.innerHTML = `
+                    <td>${cliente.nome}</td>
+                    <td>${cliente.endereco}</td>
+                    <td>${cliente.cnpjCpf || ''}</td>
+                    <td style="font-weight: bold; color: #28a745;">${valorFormatado}</td>
+                    <td>${cliente.telefone || ''}</td>
+                    <td>
+                        <div class="acoes-flex">
+                            <button class="btn-edit" data-index="${index}">EDITAR</button>
+                            <button class="btn-danger btn-pequeno" data-index="${index}">EXCLUIR</button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function resetarFormulario() {
+            form.reset();
+            inputEditIndex.value = "-1";
+            btnSubmit.textContent = "Adicionar Cliente";
+            btnCancelar.style.display = "none";
+            formDescricao.textContent = "Adicione ou edite os clientes da sua base e defina o valor fixo por caixa.";
+            document.getElementById('nomeCliente').disabled = false;
+        }
+
+        function carregarClienteParaEdicao(index) {
+            const cliente = listaDeClientes[index];
+            document.getElementById('nomeCliente').value = cliente.nome;
+            document.getElementById('cnpjCpf').value = cliente.cnpjCpf || '';
+            document.getElementById('telefone').value = cliente.telefone || '';
+            document.getElementById('endereco').value = cliente.endereco;
+            document.getElementById('valorCaixa').value = cliente.valorCaixa;
+            
+            inputEditIndex.value = index;
+            btnSubmit.textContent = "Atualizar Cliente";
+            btnCancelar.style.display = "inline-block";
+            formDescricao.textContent = `Editando cliente: ${cliente.nome}`;
+            
+            // Opcional: desabilitar nome se ele for a chave única, ou permitir editar tudo.
+            // document.getElementById('nomeCliente').disabled = true; 
+            
+            window.scrollTo(0, 0);
+        }
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const nome = document.getElementById('nomeCliente').value;
+            const cnpjCpf = document.getElementById('cnpjCpf').value;
+            const telefone = document.getElementById('telefone').value;
+            const endereco = document.getElementById('endereco').value;
+            const valorCaixa = document.getElementById('valorCaixa').value;
+            const editIndex = parseInt(inputEditIndex.value);
+
+            const dadosCliente = { 
+                nome, 
+                cnpjCpf, 
+                telefone, 
+                endereco, 
+                valorCaixa: parseFloat(valorCaixa).toFixed(2) 
+            };
+
+            if (editIndex > -1) {
+                // Modo Edição
+                listaDeClientes[editIndex] = dadosCliente;
+                alert('Cliente atualizado com sucesso!');
+            } else {
+                // Modo Adição
+                const jaExiste = listaDeClientes.some(c => c.nome.toLowerCase() === nome.toLowerCase());
+                if (jaExiste) {
+                    alert('Erro: Um cliente com este nome já foi cadastrado.');
+                    return;
+                }
+                listaDeClientes.push(dadosCliente); 
+            }
+            
+            salvarClientes();     
+            renderizarTabela(); 
+            resetarFormulario(); 
+        });
+
+        tbody.addEventListener('click', function(e) {
+            const index = e.target.dataset.index;
+            if (!index) return;
+
+            if (e.target.classList.contains('btn-edit')) {
+                carregarClienteParaEdicao(index);
+            }
+
+            if (e.target.classList.contains('btn-danger')) {
+                if (confirm(`Deseja realmente excluir o cliente "${listaDeClientes[index].nome}"?`)) {
+                    listaDeClientes.splice(index, 1); 
+                    salvarClientes();
+                    renderizarTabela();
+                    resetarFormulario();
+                }
+            }
+        });
+
+        btnCancelar.addEventListener('click', resetarFormulario);
+
+        document.addEventListener('DOMContentLoaded', renderizarTabela);
+    </script>
+</body>
+</html>

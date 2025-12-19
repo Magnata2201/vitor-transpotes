@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logística - Início da Viagem</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/x-icon" href="icon.ico">
+</head>
+<body>
+
+    <nav class="top-nav">
+        <ul>
+            <li><a href="index.html" class="active">🚀 Iniciar Viagem</a></li>
+            <li><a href="produtos.html">📦 Produtos</a></li>
+            <li><a href="clientes.html">👥 Clientes</a></li>
+            <li><a href="motoristas.html">🚚 Motoristas</a></li>
+            <li><a href="financeiro.html">💲 Financeiro</a></li>
+            <li><a href="etiquetas.html">🏷️ Etiquetas</a></li>
+            <li><a href="romaneios_salvos.html">📋 Romaneios Salvos</a></li>
+        </ul>
+    </nav>
+    
+    <div class="container">
+        <h1>🚀 Iniciar Nova Viagem</h1>
+        <p>Selecione o motorista, a placa e a rota para começar.</p>
+
+        <form id="formViagem">
+            
+            <div class="form-group">
+                <label for="motorista">Selecione o Motorista:</label>
+                <select id="motorista" name="motorista" required>
+                    <option value="" disabled selected>-- Carregando motoristas... --</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="placa">Placa do Caminhão:</label>
+                <input type="text" id="placa" name="placa" required>
+            </div>
+
+            <div class="form-group">
+                <label for="rota">Selecione a Rota:</label>
+                <select id="rota" name="rota" required>
+                    <option value="" disabled selected>-- Escolha uma rota --</option>
+                    <option value="Rota 01 - ">Rota 01 - </option>
+                    <option value="Rota 02 - ">Rota 02 - </option>
+                </select>
+            </div>
+
+            <button type="submit">Salvar e Montar Carga</button>
+        </form>
+    </div>
+
+    <script>
+        // --- NOVO: Carregar motoristas no dropdown ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // 1. Busca os motoristas salvos
+            const listaDeMotoristas = JSON.parse(localStorage.getItem('listaDeMotoristas')) || [];
+            
+            // 2. Se não houver motoristas, manda cadastrar
+            if (listaDeMotoristas.length === 0) {
+                alert('Nenhum motorista cadastrado. Redirecionando para o cadastro...');
+                window.location.href = 'motoristas.html';
+                return;
+            }
+
+            // 3. Popula a lista <select>
+            const select = document.getElementById('motorista');
+            select.innerHTML = '<option value="" disabled selected>-- Selecione um motorista --</option>';
+            
+            listaDeMotoristas.forEach(motorista => {
+                const option = document.createElement('option');
+                option.value = motorista.nome; // Salva o nome
+                option.textContent = `${motorista.nome} (CNH: ${motorista.cnh})`;
+                select.appendChild(option);
+            });
+        });
+
+        // --- Script de Submit (A lógica interna não muda) ---
+        document.getElementById('formViagem').addEventListener('submit', function(event) {
+            event.preventDefault();
+
+            // Esta linha funciona igual, pois .value pega o valor do <select>
+            const motorista = document.getElementById('motorista').value;
+            const placa = document.getElementById('placa').value;
+            const rota = document.getElementById('rota').value;
+
+            if (!motorista || !placa || !rota) {
+                alert('Por favor, preencha todos os campos.');
+                return;
+            }
+
+            const viagemAtual = {
+                motorista: motorista,
+                placa: placa,
+                rota: rota,
+                clientes: [] 
+            };
+
+            localStorage.setItem('viagemAtual', JSON.stringify(viagemAtual));
+            window.location.href = 'carga.html';
+        });
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logística - Cadastro de Motoristas</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/x-icon" href="icon.ico">
+</head>
+<body>
+
+    <nav class="top-nav">
+        <ul>
+            <li><a href="index.html">🚀 Iniciar Viagem</a></li>
+            <li><a href="produtos.html">📦 Produtos</a></li>
+            <li><a href="clientes.html">👥 Clientes</a></li>
+            <li><a href="motoristas.html" class="active">🚚 Motoristas</a></li>
+            <li><a href="financeiro.html">💲 Financeiro</a></li>
+            <li><a href="etiquetas.html">🏷️ Etiquetas</a></li>
+            <li><a href="romaneios_salvos.html">📋 Romaneios Salvos</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <h1>🚚 Cadastro de Motoristas</h1>
+        <p id="formDescricao">Adicione os motoristas da sua frota.</p>
+
+        <form id="formCadastroMotorista">
+            <input type="hidden" id="editIndex" value="-1">
+
+            <div class="form-group">
+                <label for="nomeMotorista">Nome Completo:</label>
+                <input type="text" id="nomeMotorista" required>
+            </div>
+
+            <div style="display: flex; gap: 20px;">
+                <div class="form-group" style="flex: 2;">
+                    <label for="cnhMotorista">Nº da CNH (sem pontos):</label>
+                    <input type="text" id="cnhMotorista" required>
+                </div>
+                <div class="form-group" style="flex: 2;">
+                    <label for="telefoneMotorista">Telefone:</label>
+                    <input type="text" id="telefoneMotorista">
+                </div>
+            </div>
+            
+            <button type="submit" id="btnSubmit">Adicionar Motorista</button>
+            <button type="button" id="btnCancelar" class="btn-cancelar" style="display: none;">Cancelar Edição</button>
+        </form>
+
+        <hr style="margin-top: 30px;">
+
+        <h2>Motoristas Cadastrados</h2>
+        <table class="tabela-produtos">
+            <thead>
+                <tr>
+                    <th>Nome do Motorista</th>
+                    <th>CNH</th>
+                    <th>Telefone</th>
+                    <th>Ação</th>
+                </tr>
+            </thead>
+            <tbody id="listaMotoristasBody">
+                </tbody>
+        </table>
+    </div>
+
+    <script>
+        const form = document.getElementById('formCadastroMotorista');
+        const tbody = document.getElementById('listaMotoristasBody');
+        const btnSubmit = document.getElementById('btnSubmit');
+        const btnCancelar = document.getElementById('btnCancelar');
+        const inputEditIndex = document.getElementById('editIndex');
+        const formDescricao = document.getElementById('formDescricao');
+        
+        // Inputs do formulário
+        const inputNome = document.getElementById('nomeMotorista');
+        const inputCNH = document.getElementById('cnhMotorista');
+        const inputTelefone = document.getElementById('telefoneMotorista');
+        
+        let listaDeMotoristas = JSON.parse(localStorage.getItem('listaDeMotoristas')) || [];
+
+        // 1. Salvar
+        function salvarMotoristas() {
+            localStorage.setItem('listaDeMotoristas', JSON.stringify(listaDeMotoristas));
+        }
+
+        // 2. Renderizar Tabela
+        function renderizarTabela() {
+            tbody.innerHTML = ''; 
+
+            listaDeMotoristas.forEach((motorista, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${motorista.nome}</td>
+                    <td>${motorista.cnh}</td>
+                    <td>${motorista.telefone || ''}</td>
+                    <td>
+                        <button class="btn-edit-produto" data-index="${index}">Editar</button>
+                        <button class="btn-danger btn-pequeno" data-index="${index}">Excluir</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // 3. Resetar formulário (Modo Adicionar)
+        function resetarFormulario() {
+            form.reset();
+            inputEditIndex.value = "-1"; 
+            btnSubmit.textContent = "Adicionar Motorista";
+            btnCancelar.style.display = "none";
+            formDescricao.textContent = "Adicione os motoristas da sua frota.";
+            inputCNH.disabled = false; // Permite editar a CNH (chave)
+        }
+
+        // 4. Carregar para Edição (Modo Editar)
+        function carregarMotoristaParaEdicao(index) {
+            const motorista = listaDeMotoristas[index];
+            
+            inputNome.value = motorista.nome;
+            inputCNH.value = motorista.cnh;
+            inputTelefone.value = motorista.telefone;
+            
+            inputEditIndex.value = index; 
+            
+            btnSubmit.textContent = "Atualizar Motorista";
+            btnCancelar.style.display = "inline-block";
+            formDescricao.textContent = `Editando o motorista: ${motorista.nome}`;
+            
+            // Bloqueia a edição da CNH (chave principal)
+            inputCNH.disabled = true; 
+            
+            window.scrollTo(0, 0); 
+        }
+
+        // --- EVENTOS ---
+
+        // 5. Submit (Adicionar ou Atualizar)
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const nome = inputNome.value;
+            const cnh = inputCNH.value;
+            const telefone = inputTelefone.value;
+            const editIndex = parseInt(inputEditIndex.value);
+
+            if (editIndex > -1) {
+                // --- MODO ATUALIZAR ---
+                const motoristaAtualizado = { nome, cnh: inputCNH.value, telefone };
+                listaDeMotoristas[editIndex] = motoristaAtualizado;
+                alert('Motorista atualizado com sucesso!');
+            } else {
+                // --- MODO ADICIONAR ---
+                // Verifica se a CNH já existe
+                const jaExiste = listaDeMotoristas.some(m => m.cnh === cnh);
+                if (jaExiste) {
+                    alert('Erro: Um motorista com esta CNH já foi cadastrado.');
+                    return;
+                }
+                const novoMotorista = { nome, cnh, telefone };
+                listaDeMotoristas.push(novoMotorista); 
+            }
+            
+            salvarMotoristas();     
+            renderizarTabela(); 
+            resetarFormulario();
+        });
+
+        // 6. Clique na Tabela (Editar ou Excluir)
+        tbody.addEventListener('click', function(e) {
+            const index = e.target.dataset.index;
+            
+            // Botão EDITAR
+            if (e.target.classList.contains('btn-edit-produto')) {
+                carregarMotoristaParaEdicao(index);
+            }
+
+            // Botão EXCLUIR
+            if (e.target.classList.contains('btn-danger')) {
+                if (confirm(`Deseja realmente excluir o motorista "${listaDeMotoristas[index].nome}"?`)) {
+                    listaDeMotoristas.splice(index, 1);
+                    salvarMotoristas();
+                    renderizarTabela();
+                    resetarFormulario();
+                }
+            }
+        });
+
+        // 7. Cancelar Edição
+        btnCancelar.addEventListener('click', function() {
+            resetarFormulario();
+        });
+
+        // 8. Carregamento Inicial
+        document.addEventListener('DOMContentLoaded', renderizarTabela);
+    </script>
+
+</body>
+</html>

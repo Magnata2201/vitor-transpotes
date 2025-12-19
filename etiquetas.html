@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logística - Impressão de Etiquetas</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/x-icon" href="icon.ico">
+
+<style>
+        /* =========================================
+        --- REGRAS DE IMPRESSÃO DE ETIQUETA --- 
+        =========================================
+        */
+        @media print {
+            body > *:not(#print-area) {
+                display: none !important;
+            }
+            @page {
+                size: 100mm 50mm;
+                margin: 0;
+            }
+            body {
+                margin: 0;
+                padding: 0;
+            }
+            #print-area {
+                display: block !important;
+                visibility: visible !important;
+            }
+            .etiqueta-para-imprimir {
+                width: 100mm;
+                height: 50mm;
+                box-sizing: border-box;
+                font-family: Arial, Helvetica, sans-serif;
+                color: #000;
+                page-break-after: always; 
+            }
+            .etiqueta-conteudo {
+                padding: 5mm;
+                text-align: center;
+                width: 100%;
+                height: 100%;
+                box-sizing: border-box;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+            }
+            /* AUMENTANDO O TAMANHO DA FONTE DO TÍTULO DE 16pt para 24pt */
+            .etiqueta-conteudo h1 {
+                font-size: 30pt; /* AQUI ESTÁ O AUMENTO */
+                font-weight: bold;
+                margin: 0 0 5mm 0;
+                color: #000;
+                border-bottom: none;
+                padding-bottom: 0;
+            }
+            /* AUMENTANDO O TAMANHO DA FONTE DO NOME DO CLIENTE DE 14pt para 20pt */
+            .etiqueta-conteudo p {
+                font-size: 30pt; /* AQUI ESTÁ O AUMENTO */
+                font-weight: bold;
+                margin: 0;
+                color: #000;
+            }
+        }
+    </style>
+    </head>
+<body>
+    
+
+    <nav class="top-nav">
+        <ul>
+            <li><a href="index.html">🚀 Iniciar Viagem</a></li>
+            <li><a href="produtos.html">📦 Produtos</a></li>
+            <li><a href="clientes.html">👥 Clientes</a></li>
+            <li><a href="motoristas.html">🚚 Motoristas</a></li>
+            <li><a href="financeiro.html">💲 Financeiro</a></li>
+            <li><a href="etiquetas.html" class="active">🏷️ Etiquetas</a></li>
+            <li><a href="romaneios_salvos.html">📋 Romaneios Salvos</a></li>
+        </ul>
+    </nav>
+
+    <div class="container" id="etiqueta-settings">
+        <h1>🏷️ Impressão de Etiquetas</h1>
+        <p>Selecione o cliente e a quantidade de etiquetas (100mm x 50mm) que deseja imprimir.</p>
+
+        <form id="formImprimirEtiquetas">
+            <div class="form-group">
+                <label for="selectCliente">Selecione o Cliente:</label>
+                <select id="selectCliente" required>
+                    <option value="" disabled selected>-- Carregando clientes... --</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="quantidade">Quantidade de Etiquetas:</label>
+                <input type="number" id="quantidade" min="1" value="1" required>
+            </div>
+            
+            <button type="submit">🖨️ Gerar e Imprimir Etiquetas</button>
+        </form>
+    </div>
+
+    <div id="print-area">
+        </div>
+
+    <script>
+        let listaDeClientes = [];
+
+        // 1. Carregar Clientes no Dropdown
+        document.addEventListener('DOMContentLoaded', () => {
+            listaDeClientes = JSON.parse(localStorage.getItem('listaDeClientes')) || [];
+            
+            if (listaDeClientes.length === 0) {
+                alert('Nenhum cliente cadastrado. Redirecionando para o cadastro de clientes.');
+                window.location.href = 'clientes.html';
+                return;
+            }
+
+            const select = document.getElementById('selectCliente');
+            select.innerHTML = '<option value="" disabled selected>-- Selecione um cliente --</option>';
+            
+            listaDeClientes.forEach(cliente => {
+                const option = document.createElement('option');
+                option.value = cliente.nome; // Vamos usar o NOME como valor
+                option.textContent = `${cliente.nome} (${cliente.endereco})`;
+                select.appendChild(option);
+            });
+        });
+
+        // 2. Evento do Formulário (Gerar e Imprimir)
+        document.getElementById('formImprimirEtiquetas').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const nomeCliente = document.getElementById('selectCliente').value;
+            const quantidade = parseInt(document.getElementById('quantidade').value);
+
+            if (!nomeCliente || !quantidade) {
+                alert('Por favor, selecione um cliente e uma quantidade válida.');
+                return;
+            }
+
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = ''; // Limpa a área
+
+            // 3. Cria as etiquetas no HTML (uma para cada quantidade)
+            for (let i = 0; i < quantidade; i++) {
+                const etiquetaDiv = document.createElement('div');
+                etiquetaDiv.className = 'etiqueta-para-imprimir';
+                
+                // Conteúdo da Etiqueta
+                etiquetaDiv.innerHTML = `
+                    <div class="etiqueta-conteudo">
+                        <h1>Vitor Transportes</h1>
+                        <p>${nomeCliente}</p>
+                    </div>
+                `;
+                printArea.appendChild(etiquetaDiv);
+            }
+
+            // 4. Manda para a impressão
+            window.print();
+        });
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logística - Montagem da Carga</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/x-icon" href="icon.ico">
+
+    <style>
+        .bloco-cliente { background: #fff; border: 1px solid #dee2e6; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+        .bloco-cliente table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.9em; }
+        .bloco-cliente th, .bloco-cliente td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        .btn-danger { background-color: #dc3545; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+        
+        /* Modal de Produtos */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); }
+        .modal-content { background-color: #fff; margin: 10% auto; padding: 20px; border-radius: 8px; width: 80%; max-width: 500px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        .search-box { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; font-size: 16px; }
+        .lista-selecao-modal { list-style: none; padding: 0; max-height: 300px; overflow-y: auto; border: 1px solid #eee; }
+        .lista-selecao-modal li { padding: 12px; border-bottom: 1px solid #eee; cursor: pointer; transition: 0.2s; }
+        .lista-selecao-modal li:hover { background-color: #f1f1f1; color: #007bff; }
+        .fechar-modal { float: right; font-size: 24px; font-weight: bold; cursor: pointer; color: #666; }
+
+        .btn-escolher { background-color: #007bff; color: #fff; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-escolher.selecionado { background-color: #6c757d; }
+    </style>
+</head>
+<body>
+    
+    <div class="container">
+        <a href="index.html" style="text-decoration: none; color: #666;">← Voltar</a>
+        <h1>📦 Montagem da Carga</h1>
+        <div id="infoViagem">Carregando dados...</div>
+        <hr>
+
+        <form id="formAddCliente">
+            <div class="form-group">
+                <label>Selecione um Cliente para a Rota:</label>
+                <select id="selectCliente" required></select>
+            </div>
+            <button type="submit">Adicionar Cliente à Rota</button>
+        </form>
+
+        <div id="listaClientesContainer"></div>
+
+        <button id="btnFinalizar" style="width: 100%; font-size: 18px; background-color: #28a745; color: white; padding: 15px; border: none; border-radius: 8px; cursor: pointer; margin-top: 20px;">
+            Finalizar Carga e Gerar Romaneio
+        </button>
+    </div>
+
+    <div id="modalProduto" class="modal">
+        <div class="modal-content">
+            <span class="fechar-modal" onclick="fecharModal()">&times;</span>
+            <h3>Escolha o Produto</h3>
+            <input type="text" id="inputBusca" class="search-box" placeholder="Digite o nome do produto..." onkeyup="filtrarProdutos()">
+            <ul id="listaProdutosModal" class="lista-selecao-modal"></ul>
+        </div>
+    </div>
+
+    <script>
+        let listaDeProdutos = [];
+        let listaDeClientes = [];
+        let viagemAtual;
+        let formAlvo = null;
+
+        function salvarViagemAtual() { localStorage.setItem('viagemAtual', JSON.stringify(viagemAtual)); }
+
+        function abrirModal(formElement) {
+            formAlvo = formElement;
+            document.getElementById('modalProduto').style.display = "block";
+            document.getElementById('inputBusca').value = "";
+            document.getElementById('inputBusca').focus();
+            filtrarProdutos();
+        }
+
+        function fecharModal() { document.getElementById('modalProduto').style.display = "none"; }
+
+        function filtrarProdutos() {
+            const termo = document.getElementById('inputBusca').value.toLowerCase();
+            const listaUl = document.getElementById('listaProdutosModal');
+            listaUl.innerHTML = "";
+            
+            listaDeProdutos.filter(p => p.nome.toLowerCase().includes(termo)).forEach(p => {
+                const li = document.createElement('li');
+                li.textContent = p.nome;
+                li.onclick = () => {
+                    formAlvo.querySelector('.produto-nome-hidden').value = p.nome;
+                    formAlvo.querySelector('.fornecedor-input').value = p.fornecedor || '';
+                    formAlvo.querySelector('.btn-escolher').textContent = p.nome;
+                    formAlvo.querySelector('.btn-escolher').classList.add('selecionado');
+                    fecharModal();
+                };
+                listaUl.appendChild(li);
+            });
+        }
+
+        function calcularValorTotal() {
+            let totalGeral = 0;
+            viagemAtual.clientes.forEach(cliente => {
+                cliente.produtos.forEach(produto => { totalGeral += parseFloat(produto.totalCalculado) || 0; });
+            });
+            viagemAtual.valorTotal = totalGeral.toFixed(2);
+            document.getElementById('infoViagem').innerHTML = `Motorista: <strong>${viagemAtual.motorista}</strong> | Rota: <strong>${viagemAtual.rota}</strong> | Total Geral: <strong>R$ ${viagemAtual.valorTotal.replace('.', ',')}</strong>`;
+        }
+
+        function carregarDados() {
+            viagemAtual = JSON.parse(localStorage.getItem('viagemAtual'));
+            if (!viagemAtual) { window.location.href = 'index.html'; return; }
+            
+            listaDeProdutos = JSON.parse(localStorage.getItem('listaDeProdutos')) || [];
+            listaDeClientes = JSON.parse(localStorage.getItem('listaDeClientes')) || [];
+
+            const select = document.getElementById('selectCliente');
+            select.innerHTML = '<option value="" disabled selected>-- Selecione --</option>';
+            listaDeClientes.forEach(cliente => {
+                if (!viagemAtual.clientes.some(c => c.nome === cliente.nome)) {
+                    const opt = document.createElement('option');
+                    opt.value = cliente.nome; opt.textContent = cliente.nome;
+                    select.appendChild(opt);
+                }
+            });
+            renderizarClientes();
+            calcularValorTotal();
+        }
+
+        function renderizarClientes() {
+            const container = document.getElementById('listaClientesContainer');
+            container.innerHTML = ''; 
+
+            viagemAtual.clientes.forEach((cliente, idxCli) => {
+                const div = document.createElement('div');
+                div.className = 'bloco-cliente';
+                let rows = '';
+                cliente.produtos.forEach((p, idxProd) => {
+                    // Adicionada a célula de fornecedor na linha da tabela
+                    rows += `<tr>
+                        <td>${p.qtd}</td>
+                        <td>${p.nome}</td>
+                        <td>${p.fornecedor || '---'}</td>
+                        <td>R$ ${parseFloat(p.valor).toFixed(2).replace('.',',')}</td>
+                        <td>${p.modoPreco}</td>
+                        <td>${p.volumes}</td>
+                        <td><strong>R$ ${parseFloat(p.totalCalculado).toFixed(2).replace('.',',')}</strong></td>
+                        <td><button class="btn-danger" onclick="removerProduto(${idxCli}, ${idxProd})">X</button></td>
+                    </tr>`;
+                });
+
+                div.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h3>${cliente.nome} <small style="color:green; font-size:12px;">(V. Caixa: R$ ${parseFloat(cliente.valorCaixa).toFixed(2).replace('.',',')})</small></h3>
+                        <button class="btn-danger" onclick="removerCliente(${idxCli})">Remover Cliente</button>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Qtd.</th>
+                                <th>Produto</th>
+                                <th>Fornecedor</th>
+                                <th>V. Caixa</th>
+                                <th>Modo</th>
+                                <th>Vol.</th>
+                                <th>Total</th>
+                                <th>Ação</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                    
+                    <form class="formAddProduto" data-idx="${idxCli}" style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; background:#f8f9fa; padding:10px; border-radius:5px; align-items:center;">
+                        <input type="hidden" class="produto-nome-hidden" required>
+                        
+                        <div style="display:flex; flex-direction:column;">
+                            <label style="font-size:10px;">Produto:</label>
+                            <button type="button" class="btn-escolher" onclick="abrirModal(this.closest('form'))">Escolher Produto</button>
+                        </div>
+                        
+                        <div style="display:flex; flex-direction:column;">
+                            <label style="font-size:10px;">Fornecedor:</label>
+                            <input type="text" class="fornecedor-input" style="width:120px; padding:8px;" placeholder="Fornecedor...">
+                        </div>
+                        
+                        <div style="display:flex; flex-direction:column;">
+                            <label style="font-size:10px;">Qtd:</label>
+                            <input type="number" class="produto-qtd" value="1" min="1" style="width:60px; padding:8px;">
+                        </div>
+
+                        <div style="display:flex; flex-direction:column;">
+                            <label style="font-size:10px;">Modo:</label>
+                            <select class="modo-preco" style="padding:8px;">
+                                <option value="X1">X1</option>
+                                <option value="X1.5">X1.5</option>
+                                <option value="X2">X2</option>
+                                <option value="÷2">÷2</option>
+                                <option value="÷3">÷3</option>
+                                <option value="÷5">÷5</option>
+                            </select>
+                        </div>
+
+                        <div style="display:flex; flex-direction:column;">
+                            <label style="font-size:10px;">Vol:</label>
+                            <input type="number" class="produto-volumes" value="0" style="width:60px; padding:8px;">
+                        </div>
+
+                        <button type="submit" style="background:#28a745; color:#fff; border:none; padding:12px 20px; border-radius:4px; margin-top:12px; cursor:pointer; font-weight:bold;">ADICIONAR</button>
+                    </form>`;
+                container.appendChild(div);
+            });
+        }
+
+        document.getElementById('formAddCliente').onsubmit = function(e) {
+            e.preventDefault();
+            const clienteObj = listaDeClientes.find(c => c.nome === document.getElementById('selectCliente').value);
+            viagemAtual.clientes.push({ ...clienteObj, produtos: [] });
+            salvarViagemAtual(); carregarDados();
+        };
+
+        document.getElementById('listaClientesContainer').addEventListener('submit', function(e) {
+            if (!e.target.classList.contains('formAddProduto')) return;
+            e.preventDefault();
+            const form = e.target;
+            const idxCli = form.dataset.idx;
+            const nomeProd = form.querySelector('.produto-nome-hidden').value;
+            
+            if (!nomeProd) {
+                alert("Por favor, clique em 'Escolher Produto' antes de adicionar.");
+                return;
+            }
+
+            const vCaixa = parseFloat(viagemAtual.clientes[idxCli].valorCaixa);
+            const modo = form.querySelector('.modo-preco').value;
+            const qtd = parseInt(form.querySelector('.produto-qtd').value);
+            const fornecedor = form.querySelector('.fornecedor-input').value; // Captura o valor do campo
+            
+            let total = vCaixa * qtd;
+
+            if (modo.startsWith('X')) {
+                const multiplicador = parseFloat(modo.replace('X', ''));
+                total = total * multiplicador;
+            } else if (modo.startsWith('÷')) {
+                const divisor = parseFloat(modo.replace('÷', ''));
+                total = total / divisor;
+            }
+
+            viagemAtual.clientes[idxCli].produtos.push({
+                nome: nomeProd,
+                fornecedor: fornecedor, // Salva o fornecedor no objeto do produto
+                valor: vCaixa, 
+                qtd: qtd, 
+                volumes: form.querySelector('.produto-volumes').value,
+                modoPreco: modo, 
+                totalCalculado: total.toFixed(2)
+            });
+
+            salvarViagemAtual(); calcularValorTotal(); renderizarClientes();
+        });
+
+        window.removerProduto = (cIdx, pIdx) => { 
+            viagemAtual.clientes[cIdx].produtos.splice(pIdx, 1); 
+            salvarViagemAtual(); calcularValorTotal(); renderizarClientes(); 
+        };
+
+        window.removerCliente = (idx) => { 
+            if(confirm("Remover cliente?")){ 
+                viagemAtual.clientes.splice(idx, 1); 
+                salvarViagemAtual(); carregarDados(); 
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', carregarDados);
+        document.getElementById('btnFinalizar').onclick = () => window.location.href = 'romaneio.html';
+    </script>
+</body>
+</html>
